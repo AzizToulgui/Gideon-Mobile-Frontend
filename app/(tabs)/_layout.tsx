@@ -1,33 +1,75 @@
 import { Tabs } from 'expo-router';
-import React from 'react';
-
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
+        tabBarStyle: {
+          backgroundColor: 'rgba(21, 27, 45, 0.5)',
+          borderTopWidth: 1,
+          borderTopColor: 'rgba(59, 73, 75, 0.3)',
+          height: 70,
+          paddingBottom: 10,
+          paddingTop: 8,
+        },
+        tabBarActiveTintColor: Colors.primaryFixedDim,
+        tabBarInactiveTintColor: 'rgba(185, 202, 203, 0.5)',
+        tabBarShowLabel: false,
+      }}
+    >
       <Tabs.Screen
-        name="index"
+        name="history"
         options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialIcons
+              name="history"
+              size={26}
+              color={color}
+              style={focused ? { textShadowColor: Colors.primaryFixedDim, textShadowRadius: 8 } : {}}
+            />
+          ),
         }}
       />
       <Tabs.Screen
-        name="explore"
+        name="index"
         options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialIcons
+              name="mic"
+              size={26}
+              color={color}
+              style={focused ? { textShadowColor: Colors.primaryFixedDim, textShadowRadius: 8 } : {}}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialIcons
+              name="chat"
+              size={26}
+              color={color}
+              style={focused ? { textShadowColor: Colors.primaryFixedDim, textShadowRadius: 8 } : {}}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialIcons
+              name="person"
+              size={26}
+              color={color}
+              style={focused ? { textShadowColor: Colors.primaryFixedDim, textShadowRadius: 8 } : {}}
+            />
+          ),
         }}
       />
     </Tabs>
