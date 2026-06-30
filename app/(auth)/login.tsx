@@ -11,18 +11,22 @@ import {
   Platform,
   ScrollView,
   Pressable,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { Colors, Typography, Spacing } from "@/constants/theme";
+import { useLoginMutation } from "@/hooks/useAuth";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const loginMutation = useLoginMutation();
 
   const ring1 = useRef(new Animated.Value(0)).current;
   const ring2 = useRef(new Animated.Value(0)).current;
@@ -212,15 +216,39 @@ export default function LoginScreen() {
                 style={({ pressed }) => [
                   styles.loginBtn,
                   pressed && { opacity: 0.85 },
+                  loginMutation.isPending && { opacity: 0.7 },
                 ]}
-                onPress={() => router.replace("/(tabs)/")}
+                onPress={() => {
+                  if (!email.trim() || !password.trim()) {
+                    Alert.alert("INPUT ERROR", "Please fill in all fields.");
+                    return;
+                  }
+                  if (password.length < 8) {
+                    Alert.alert("INPUT ERROR", "Password must be at least 8 characters.");
+                    return;
+                  }
+                  loginMutation.mutate(
+                    { identifier: email.trim(), password },
+                    {
+                      onError: (err) =>
+                        Alert.alert("AUTH FAILED", err.message),
+                    },
+                  );
+                }}
+                disabled={loginMutation.isPending}
               >
-                <Text style={styles.loginBtnText}>INITIALIZE SESSION</Text>
-                <MaterialIcons
-                  name="login"
-                  size={20}
-                  color={Colors.onPrimary}
-                />
+                {loginMutation.isPending ? (
+                  <ActivityIndicator color={Colors.onPrimary} />
+                ) : (
+                  <>
+                    <Text style={styles.loginBtnText}>INITIALIZE SESSION</Text>
+                    <MaterialIcons
+                      name="login"
+                      size={20}
+                      color={Colors.onPrimary}
+                    />
+                  </>
+                )}
               </Pressable>
 
               {/* Biometric divider */}

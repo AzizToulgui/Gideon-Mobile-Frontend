@@ -7,93 +7,76 @@ import {
   StyleSheet,
   Animated,
   Easing,
-  Dimensions,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { Colors, Typography, Spacing } from "@/constants/theme";
+import {
+  useSessionsQuery,
+  useDeleteSessionMutation,
+  Session,
+} from "@/hooks/useSessions";
 
-const { width: W } = Dimensions.get("window");
-
-const SESSIONS = [
-  {
-    id: "1",
-    timestamp: "2023.10.24 // 14:22:09",
-    text: '"Analyze current power distribution across sectors 7 and 9. Initiate secondary cooling protocols if thermal variance exceeds 0.04%."',
-    duration: "00:00:12.4",
-    confidence: "99.98%",
-    node: "verified_session",
-  },
-  {
-    id: "2",
-    timestamp: "2023.10.23 // 09:45:12",
-    text: '"Gideon, summarize the late-night data harvest from the edge nodes. Are there any anomalies in the neural lattice?"',
-    duration: "00:00:08.1",
-    confidence: "98.42%",
-    node: "archive_node_2",
-  },
-  {
-    id: "3",
-    timestamp: "2023.10.22 // 23:11:55",
-    text: '"Enter silent mode. Notify only if critical system breach is detected by the sentinel process."',
-    duration: "00:00:05.9",
-    confidence: "100.00%",
-    node: "archive_node_2",
-  },
-  {
-    id: "4",
-    timestamp: "2023.10.21 // 17:03:44",
-    text: '"Run a full diagnostic on the encryption lattice and report any phase deviation greater than 0.02%."',
-    duration: "00:00:10.2",
-    confidence: "97.81%",
-    node: "primary_node",
-  },
-];
+function formatTimestamp(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} // ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
 
 function SessionCard({
   session,
   opacity = 1,
+  onDelete,
+  isDeleting,
 }: {
-  session: (typeof SESSIONS)[0];
+  session: Session;
   opacity?: number;
+  onDelete: () => void;
+  isDeleting: boolean;
 }) {
   return (
-    <GlassPanel style={[styles.card, { opacity }]}>
+    <GlassPanel style={{ ...styles.card, opacity }}>
       <View style={styles.cardHeader}>
         <View>
           <Text style={styles.cardMetaLabel}>TIMESTAMP_UTC</Text>
-          <Text style={styles.cardTimestamp}>{session.timestamp}</Text>
+          <Text style={styles.cardTimestamp}>
+            {formatTimestamp(session.createdAt)}
+          </Text>
         </View>
-        <TouchableOpacity style={styles.replayBtn}>
-          <MaterialIcons name="replay" size={22} color={Colors.primary} />
+        <TouchableOpacity
+          style={styles.replayBtn}
+          onPress={onDelete}
+          disabled={isDeleting}
+        >
+          {isDeleting ? (
+            <ActivityIndicator size="small" color={Colors.primary} />
+          ) : (
+            <MaterialIcons name="delete-outline" size={22} color={Colors.primary} />
+          )}
         </TouchableOpacity>
       </View>
       <View style={styles.cardTranscription}>
         <View style={styles.transcriptionTitle}>
           <MaterialIcons name="mic" size={14} color={Colors.primaryContainer} />
-          <Text style={styles.transcriptionTitleText}>INPUT_TRANSCRIPTION</Text>
+          <Text style={styles.transcriptionTitleText}>SESSION_TITLE</Text>
         </View>
-        <Text style={styles.transcriptionText}>{session.text}</Text>
+        <Text style={styles.transcriptionText}>
+          {session.title ?? "Untitled session"}
+        </Text>
       </View>
       <View style={styles.cardFooter}>
         <View style={styles.metaGroup}>
           <View style={styles.metaItem}>
-            <Text style={styles.metaKey}>DURATION</Text>
-            <Text style={styles.metaValue}>{session.duration}</Text>
-          </View>
-          <View style={styles.metaItem}>
-            <Text style={styles.metaKey}>CONFIDENCE</Text>
-            <Text
-              style={[styles.metaValue, { color: Colors.primaryContainer }]}
-            >
-              {session.confidence}
-            </Text>
+            <Text style={styles.metaKey}>ID</Text>
+            <Text style={styles.metaValue}>{session.id.slice(0, 8)}…</Text>
           </View>
         </View>
         <View style={styles.nodeRow}>
           <View style={styles.nodeDot} />
-          <Text style={styles.nodeText}>{session.node}</Text>
+          <Text style={styles.nodeText}>active_node</Text>
         </View>
       </View>
     </GlassPanel>
@@ -104,6 +87,9 @@ export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
   const ring1 = useRef(new Animated.Value(0)).current;
   const ring2 = useRef(new Animated.Value(0)).current;
+
+  const { data: sessions, isLoading, isError, refetch } = useSessionsQuery();
+  const deleteSession = useDeleteSessionMutation();
 
   useEffect(() => {
     Animated.loop(
@@ -132,6 +118,25 @@ export default function HistoryScreen() {
     inputRange: [0, 1],
     outputRange: ["360deg", "0deg"],
   });
+
+  function handleDelete(id: string) {
+    Alert.alert(
+      "DELETE SESSION",
+      "Purge this session from the archive?",
+      [
+        { text: "CANCEL", style: "cancel" },
+        {
+          text: "PURGE",
+          style: "destructive",
+          onPress: () =>
+            deleteSession.mutate(id, {
+              onError: (err) =>
+                Alert.alert("DELETE FAILED", err.message),
+            }),
+        },
+      ],
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -172,9 +177,9 @@ export default function HistoryScreen() {
           <MaterialIcons name="hub" size={22} color={Colors.primaryFixedDim} />
           <Text style={styles.topBarTitle}>GIDEON</Text>
         </View>
-        <TouchableOpacity>
+        <TouchableOpacity onPress={() => refetch()}>
           <MaterialIcons
-            name="settings"
+            name="refresh"
             size={22}
             color={Colors.primaryFixedDim}
           />
@@ -195,33 +200,80 @@ export default function HistoryScreen() {
           </View>
           <Text style={styles.headerTitle}>SESSION_HISTORY</Text>
           <Text style={styles.headerSubtitle}>
-            Retrieved {SESSIONS.length} past interactions from encrypted local
-            storage. Decryption level: OMNISCIENT.
+            {isLoading
+              ? "Retrieving encrypted session archive…"
+              : isError
+                ? "Failed to retrieve archive. Tap refresh."
+                : `Retrieved ${sessions?.length ?? 0} past interactions from encrypted storage.`}
           </Text>
         </View>
 
-        {/* Session list */}
-        <View style={styles.list}>
-          {SESSIONS.map((session, i) => (
-            <SessionCard
-              key={session.id}
-              session={session}
-              opacity={1 - i * 0.12}
+        {/* Loading */}
+        {isLoading && (
+          <View style={styles.centerState}>
+            <ActivityIndicator color={Colors.primaryFixedDim} size="large" />
+            <Text style={styles.stateText}>DECRYPTING ARCHIVE…</Text>
+          </View>
+        )}
+
+        {/* Error */}
+        {isError && !isLoading && (
+          <View style={styles.centerState}>
+            <MaterialIcons
+              name="error-outline"
+              size={40}
+              color={Colors.primaryFixedDim}
             />
-          ))}
-        </View>
+            <Text style={styles.stateText}>ARCHIVE UNAVAILABLE</Text>
+          </View>
+        )}
+
+        {/* Empty */}
+        {!isLoading && !isError && sessions?.length === 0 && (
+          <View style={styles.centerState}>
+            <MaterialIcons
+              name="inbox"
+              size={40}
+              color={Colors.primaryFixedDim}
+              style={{ opacity: 0.5 }}
+            />
+            <Text style={styles.stateText}>NO SESSIONS LOGGED</Text>
+          </View>
+        )}
+
+        {/* Session list */}
+        {!isLoading && !isError && sessions && sessions.length > 0 && (
+          <View style={styles.list}>
+            {sessions.map((session, i) => (
+              <SessionCard
+                key={session.id}
+                session={session}
+                opacity={Math.max(0.4, 1 - i * 0.08)}
+                onDelete={() => handleDelete(session.id)}
+                isDeleting={
+                  deleteSession.isPending &&
+                  deleteSession.variables === session.id
+                }
+              />
+            ))}
+          </View>
+        )}
 
         {/* Metrics card */}
-        <GlassPanel style={styles.metricsCard}>
-          <MaterialIcons
-            name="query-stats"
-            size={36}
-            color={Colors.primary}
-            style={{ marginBottom: 8 }}
-          />
-          <Text style={styles.metricsTitle}>INTERACTION_METRICS</Text>
-          <Text style={styles.metricsSubtitle}>EFFICIENCY RATING: OPTIMAL</Text>
-        </GlassPanel>
+        {!isLoading && !isError && (
+          <GlassPanel style={styles.metricsCard}>
+            <MaterialIcons
+              name="query-stats"
+              size={36}
+              color={Colors.primary}
+              style={{ marginBottom: 8 }}
+            />
+            <Text style={styles.metricsTitle}>INTERACTION_METRICS</Text>
+            <Text style={styles.metricsSubtitle}>
+              TOTAL SESSIONS: {sessions?.length ?? 0}
+            </Text>
+          </GlassPanel>
+        )}
 
         {/* End of stream */}
         <View style={styles.eofContainer}>
@@ -266,7 +318,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: Spacing.marginMobile,
-    paddingBottom: 40,
+    paddingBottom: 120,
     gap: 20,
   },
   header: { gap: 8 },
@@ -307,6 +359,15 @@ const styles = StyleSheet.create({
     color: Colors.onSurfaceVariant,
     fontSize: 14,
   },
+  centerState: { alignItems: "center", paddingVertical: 40, gap: 12 },
+  stateText: {
+    ...Typography.labelSm,
+    color: Colors.primaryFixedDim,
+    textTransform: "uppercase",
+    letterSpacing: 3,
+    fontSize: 11,
+    opacity: 0.7,
+  },
   list: { gap: 16 },
   card: { padding: 20, gap: 14 },
   cardHeader: {
@@ -329,6 +390,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(0,219,233,0.2)",
     backgroundColor: "rgba(0,219,233,0.05)",
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
   },
   cardTranscription: { gap: 8 },
   transcriptionTitle: { flexDirection: "row", alignItems: "center", gap: 6 },

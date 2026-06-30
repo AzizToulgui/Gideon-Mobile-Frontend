@@ -7,13 +7,16 @@ import {
   StyleSheet,
   Animated,
   Easing,
-  Image,
   Dimensions,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { Colors, Typography, Spacing } from "@/constants/theme";
+import { useUserQuery } from "@/hooks/useUser";
+import { useSessionsQuery } from "@/hooks/useSessions";
+import { useLogoutMutation } from "@/hooks/useAuth";
 
 const { width: W } = Dimensions.get("window");
 
@@ -50,6 +53,10 @@ export default function ProfileScreen() {
   const ring1 = useRef(new Animated.Value(0)).current;
   const ring2 = useRef(new Animated.Value(0)).current;
   const orbRing = useRef(new Animated.Value(0)).current;
+
+  const { data: user, isLoading: userLoading } = useUserQuery();
+  const { data: sessions } = useSessionsQuery();
+  const logoutMutation = useLogoutMutation();
 
   useEffect(() => {
     Animated.loop(
@@ -149,18 +156,20 @@ export default function ProfileScreen() {
         <View style={styles.profileSection}>
           {/* Avatar with glow ring */}
           <View style={styles.avatarContainer}>
-            {/* Glow ring */}
             <View style={styles.avatarGlow} />
-            {/* Avatar */}
             <View style={styles.avatarInner}>
-              <Image
-                source={{
-                  uri: "https://lh3.googleusercontent.com/aida-public/AB6AXuCkde2N-Yn850KB2LTuhE_XKF84Ki9xk7jHR08X0TQYoKWTwf6Ry6tIhYr1Psv73NIjAQRvzk3LD_gPL98n8jDy9oq0Err1FAABXKYfGUjVk8sxywkf0WHrhnWUDY0VVxFt946DEdBrgSD_OA-Ik-RStWL08ICJyXyttzY0e1uO0yQyrbOrahsDFrV-9ofwMzg43vHKHkgok1OS7FmFyhQ8gH04gLd-OBpG2MMi-Lvf1uZELBV8XoTFJqvW_vfofpOtp_THjeA-ALAl",
-                }}
-                style={styles.avatarImage}
-              />
+              <View style={styles.avatarPlaceholder}>
+                {userLoading ? (
+                  <ActivityIndicator color={Colors.primaryFixedDim} />
+                ) : (
+                  <MaterialIcons
+                    name="person"
+                    size={64}
+                    color={Colors.primaryFixedDim}
+                  />
+                )}
+              </View>
             </View>
-            {/* Animated orbit ring */}
             <Animated.View
               style={[styles.avatarOrbit, { transform: [{ rotate: spinOrb }] }]}
             >
@@ -171,14 +180,33 @@ export default function ProfileScreen() {
           <View style={styles.authBadge}>
             <Text style={styles.authBadgeText}>AUTH LEVEL: OMEGA</Text>
           </View>
-          <Text style={styles.agentName}>PROTOCOL AGENT 01</Text>
-          <Text style={styles.agentHash}>BIOMETRIC HASH: 8X-92-GIDEON-001</Text>
+          <Text style={styles.agentName}>
+            {userLoading ? "LOADING…" : (user?.username?.toUpperCase() ?? "AGENT")}
+          </Text>
+          <Text style={styles.agentHash}>
+            {user?.email ?? "—"}
+          </Text>
+
+          <TouchableOpacity
+            style={styles.logoutBtn}
+            onPress={() => logoutMutation.mutate()}
+            disabled={logoutMutation.isPending}
+          >
+            {logoutMutation.isPending ? (
+              <ActivityIndicator color={Colors.primaryFixedDim} size="small" />
+            ) : (
+              <>
+                <MaterialIcons name="logout" size={14} color={Colors.primaryFixedDim} />
+                <Text style={styles.logoutBtnText}>TERMINATE SESSION</Text>
+              </>
+            )}
+          </TouchableOpacity>
         </View>
 
         {/* Status cards grid */}
         <View style={styles.grid}>
           {/* Neural Link */}
-          <GlassPanel style={[styles.card, { width: colW }]}>
+          <GlassPanel style={{ ...styles.card, width: colW }}>
             <View style={styles.cardTitleRow}>
               <View>
                 <Text style={styles.cardTitle}>NEURAL LINK</Text>
@@ -202,7 +230,7 @@ export default function ProfileScreen() {
           </GlassPanel>
 
           {/* Encryption */}
-          <GlassPanel style={[styles.card, { width: colW }]}>
+          <GlassPanel style={{ ...styles.card, width: colW }}>
             <View style={styles.cardTitleRow}>
               <View>
                 <Text style={styles.cardTitle}>ENCRYPTION</Text>
@@ -259,10 +287,12 @@ export default function ProfileScreen() {
             <View style={styles.storageRow}>
               <View style={styles.storageLabel}>
                 <Text style={styles.storageLabelText}>Neural Logs</Text>
-                <Text style={styles.storageLabelText}>450 TB</Text>
+                <Text style={styles.storageLabelText}>
+                  {sessions?.length ?? 0} SESSIONS
+                </Text>
               </View>
               <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: "30%" }]} />
+                <View style={[styles.progressFill, { width: `${Math.min((sessions?.length ?? 0) * 10, 100)}%` }]} />
               </View>
             </View>
           </View>
@@ -320,7 +350,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: Spacing.marginMobile,
-    paddingBottom: 40,
+    paddingBottom: 120,
     gap: 20,
   },
   profileSection: { alignItems: "center", gap: 10, paddingVertical: 12 },
@@ -351,7 +381,12 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: Colors.surfaceContainerHighest,
   },
-  avatarImage: { width: "100%", height: "100%" },
+  avatarPlaceholder: {
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   avatarOrbit: {
     position: "absolute",
     width: 190,
@@ -398,9 +433,28 @@ const styles = StyleSheet.create({
   agentHash: {
     ...Typography.labelSm,
     color: "rgba(185,202,203,0.7)",
+    letterSpacing: 1,
+    textAlign: "center",
+    fontSize: 11,
+  },
+  logoutBtn: {
+    marginTop: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "rgba(0,219,233,0.25)",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    minWidth: 48,
+    justifyContent: "center",
+  },
+  logoutBtnText: {
+    ...Typography.labelSm,
+    color: Colors.primaryFixedDim,
+    fontSize: 9,
     textTransform: "uppercase",
     letterSpacing: 2,
-    textAlign: "center",
   },
   grid: { flexDirection: "row", gap: 16 },
   card: { flex: 1, padding: 16, gap: 12, overflow: "hidden" },

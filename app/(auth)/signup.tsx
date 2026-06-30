@@ -11,12 +11,15 @@ import {
   Platform,
   ScrollView,
   Pressable,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { Colors, Typography, Spacing } from "@/constants/theme";
+import { useRegisterMutation } from "@/hooks/useAuth";
 
 export default function SignupScreen() {
   const [username, setUsername] = useState("");
@@ -24,6 +27,7 @@ export default function SignupScreen() {
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const registerMutation = useRegisterMutation();
 
   const ring1 = useRef(new Animated.Value(0)).current;
   const ring2 = useRef(new Animated.Value(0)).current;
@@ -260,10 +264,43 @@ export default function SignupScreen() {
                   style={({ pressed }) => [
                     styles.submitBtn,
                     pressed && { opacity: 0.85 },
+                    registerMutation.isPending && { opacity: 0.7 },
                   ]}
-                  onPress={() => router.replace("/(tabs)/")}
+                  onPress={() => {
+                    if (!username.trim() || !email.trim() || !password.trim()) {
+                      Alert.alert("INPUT ERROR", "Please fill in all fields.");
+                      return;
+                    }
+                    if (username.trim().length < 3) {
+                      Alert.alert("INPUT ERROR", "Username must be at least 3 characters.");
+                      return;
+                    }
+                    if (password.length < 8) {
+                      Alert.alert("INPUT ERROR", "Password must be at least 8 characters.");
+                      return;
+                    }
+                    if (!agreed) {
+                      Alert.alert(
+                        "PROTOCOL AGREEMENT",
+                        "You must accept the protocol agreements.",
+                      );
+                      return;
+                    }
+                    registerMutation.mutate(
+                      { username: username.trim(), email: email.trim(), password },
+                      {
+                        onError: (err) =>
+                          Alert.alert("REGISTRATION FAILED", err.message),
+                      },
+                    );
+                  }}
+                  disabled={registerMutation.isPending}
                 >
-                  <Text style={styles.submitBtnText}>INITIALIZE PROTOCOL</Text>
+                  {registerMutation.isPending ? (
+                    <ActivityIndicator color={Colors.primaryFixed} />
+                  ) : (
+                    <Text style={styles.submitBtnText}>INITIALIZE PROTOCOL</Text>
+                  )}
                 </Pressable>
 
                 <TouchableOpacity
